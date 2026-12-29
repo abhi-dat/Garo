@@ -1,9 +1,25 @@
 # Risk Register
 
-Purpose: track product, data, technical, and operational risks for Decision Review.
+Purpose: track data, interpretation, mapping, and product risks for Decision Review. Evidence below is scoped to the one selected professional VALORANT Haven game unless an official GRID documentation caveat is explicitly cited. Impact ratings are qualitative assessments; likelihood is not quantified where the supplied evidence does not establish it. Owners are TBD.
 
-## TODO
+| ID | Risk | Evidence and status | Impact | Mitigation / open action | Owner |
+|---|---|---|---|---|---|
+| R1 | Position-state values may be mistaken for fresh movement samples or continuous tracking. | **Observed limitation.** 15,410 player/timestamp values cover 1,541 timestamps for all ten players, but GRID describes `seriesState` as a state snapshot and does not guarantee that an unchanged value is a new movement sample. | High | Label values as point-in-time state positions. Report coordinate changes separately. Do not infer the path between points or interpolate through long gaps. | TBD |
+| R2 | Sparse and long within-round intervals can make tactical timing conclusions unreliable. | **Observed.** P95 interval is 7.309 seconds and maximum is 73.192 seconds; 1,620 intervals exceed five seconds and 400 exceed ten seconds. | High | Use the project's five-second comparison threshold only for same-round coordinate endpoint comparisons. Keep excluded intervals visible and state that the threshold is not a GRID sampling guarantee. | TBD |
+| R3 | Endpoint coordinate changes can be overinterpreted as complete movement or intent. | **Observed limitation.** Of 13,540 eligible comparisons, 5,422 endpoints differed and 8,118 matched. These counts describe endpoint values only, not the route, cause, or player intent between timestamps. | High | Present coordinate differences as observations, not movement paths or tactical conclusions. Exclude round/game boundaries and intervals over five seconds; keep observed facts separate from analytical hypotheses. | TBD |
+| R4 | Event and state coverage may be overgeneralized from one match or misread as complete event annotation. | **Scope-limited.** The selected feed had 4,770 envelopes, 4,967 events, zero malformed records, zero sequence duplicates, and zero regressions. The reported 302 full-state and 4,663 partial-state events total 4,965; the supplied results do not characterize the remaining two events. GRID also documents feed gaps, invalid sessions, multiple feed sessions, sequence resets, event reversals, and restarted/rolled-back games. | High | Treat the integrity results as specific to this feed. Do not infer state status for the two uncharacterized events. Before broadening coverage, validate each session and handle documented reversals, invalid sessions, restarted games, and gaps. | TBD |
+| R5 | Ability supplement records may be treated as fully linked to main-feed events or as continuous movement coverage. | **Partially verified.** All 820 selected-game records have `quality=ok` and valid interpolated positions; 764 joined successfully, with zero unmatched records that had a `grid_event_id` and zero conflicting joins. The reason the remaining 56 were not counted as joined is not specified in the supplied results. GRID documents these as cast-centered interpolations from nearby frames, with quality limits varying for documented low-rate series. | Medium | Use event-linked analyses only for verified joins. Preserve unjoined records as unlinked rather than guessing. Describe the positions as cast-centered; do not present them as continuous player tracking. Confirm the selected series' applicable frame-rate/quality context before making precision claims. | TBD |
+| R6 | Coordinate normalization may look correct numerically while the tactical map is visually misregistered or unlicensed. | **Open.** Complete finite playable bounds were recognized and all 15,410 unique positions were inside them. Bounds permit normalization but do not establish orientation, wall geometry, or rights to map artwork. | High | Obtain appropriately licensed map artwork, calibrate orientation and transform against known visual references, and validate alignment before presenting a tactical overlay. Do not derive wall geometry from bounds. | TBD |
+| R7 | Findings may claim exact death causation or definitive alternative decisions without adequate evidence. | **Unvalidated product capability.** The selected feed and ability supplement provide event/state observations, but the verified aggregates do not prove why a death occurred or that a proposed alternative was optimal. GRID's supplement documentation says ability landing locations are not supplied. | High | Phrase findings as evidence-backed hypotheses, expose supporting events/positions and uncertainty, and require coach review. Defer exact causal claims and “perfect” alternatives unless separately validated. | TBD |
 
-- Identify risks after the data capability audit.
-- Assign owners, likelihood, impact, and mitigations.
-- Review and update risks during project milestones.
+## Review notes
+
+- “Zero malformed/sequence anomalies” applies only to the selected feed; it is not a guarantee about other GRID series.
+- The five-second comparison cutoff is a project rule for coordinate endpoint comparisons. It does not change the underlying point-in-time position coverage.
+- All supplied numbers are aggregate-only. No raw player identifiers, coordinates, event records, or extracted data are included here.
+
+## Sources
+
+- Official GRID starter README: “The GRID event format,” “VALORANT ability supplement,” and “Data caveats.”
+- Official ability supplement README: “Fields,” “Quality,” “Low-rate series,” and “Caveats.”
+- Selected-match aggregate results supplied for this audit.
