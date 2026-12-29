@@ -1,0 +1,1 @@
+"""Untraded elimination rule scaffold."""

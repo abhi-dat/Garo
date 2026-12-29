@@ -1,0 +1,58 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Node.js and Next.js
+node_modules/
+.next/
+out/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDE and operating system
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local databases and caches
+*.sqlite
+*.sqlite3
+*.db
+.cache/
+.pytest_cache/
+
+# GRID source data and locally processed datasets
+**/GRID/
+**/grid/
+**/grid-data/
+**/grid_data/
+**/grid-datasets/
+**/grid_datasets/
+/data/
+/datasets/
+/processed/
+/local-data/
+/local_data/
+*.grid
+*.grid.*
+*.zst
+*.zstd
+*.ndjson
+*.jsonl
