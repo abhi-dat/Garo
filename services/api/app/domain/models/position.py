@@ -121,9 +121,20 @@ class PositionSnapshot(StrictModel):
 class CoordinateResult(StrictModel):
     """Transformation output; raw source coordinate is never altered."""
 
-    raw_cm: Point2
+    raw_cm: Point2 | None
     bounds_normalized: Point2 | None
     visual_coordinate: Point2 | None = None
     calibration_version: str | None = None
     bounds_status: Literal["inside", "outside", "unavailable"] = "unavailable"
+    coordinate_status: Literal["valid", "missing", "invalid"] = "valid"
     warnings: tuple[str, ...] = Field(default_factory=tuple)
+
+    @model_validator(mode="after")
+    def valid_coordinate_requires_raw(self) -> "CoordinateResult":
+        if self.coordinate_status == "valid" and self.raw_cm is None:
+            raise ValueError("valid coordinate results must preserve raw_cm")
+        if self.coordinate_status != "valid" and (
+            self.bounds_normalized is not None or self.visual_coordinate is not None
+        ):
+            raise ValueError("missing or invalid coordinates cannot be transformed")
+        return self

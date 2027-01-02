@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Iterable, Mapping
 
+from app.domain.models import Match
+
 
 class CatalogError(Exception):
     """Raised when catalog metadata cannot be resolved safely and uniquely."""
@@ -165,4 +167,36 @@ def resolve_catalog(
         metadata_session_labels=session_labels,
         feed_path=feed_path,
         supplement_path=supplement_path,
+    )
+
+
+def resolve_match(data_root: Path, series_id: str) -> Match:
+    """Return safe series metadata without exposing declared filesystem paths."""
+
+    series_id = series_id.strip()
+    root = data_root.expanduser().resolve()
+    if not root.is_dir():
+        raise CatalogError("Configured GRID data root does not exist")
+    series_rows = [
+        row
+        for row in _csv_rows(root / "val" / "series.csv", "val/series.csv")
+        if _text(row.get("series_id")) == series_id
+    ]
+    if not series_rows:
+        raise CatalogError("Selected series was not found")
+    if len(series_rows) != 1:
+        raise CatalogError("Selected series has ambiguous catalog rows")
+    _declared_path(root, series_rows[0], "file", required=True)
+    game_ids: set[str] = set()
+    for row in _csv_rows(root / "meta" / "games.csv", "meta/games.csv"):
+        if _text(row.get("title")) not in (None, "val"):
+            continue
+        if _text(row.get("series_id")) == series_id:
+            game_id = _text(row.get("game_id"))
+            if game_id is not None:
+                game_ids.add(game_id)
+    return Match(
+        series_id=series_id,
+        game_ids=tuple(sorted(game_ids)),
+        completeness="partial" if game_ids else "unknown",
     )

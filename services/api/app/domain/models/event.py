@@ -108,6 +108,8 @@ class SeriesStatePatch(StrictModel):
     format: dict[str, Any] | None = None
     games: list[GameStatePatch] | None = None
     full_snapshot: bool = False
+    patch_source: Literal["series_state", "series_state_delta"] = "series_state"
+    incomplete_scopes: tuple[str, ...] = ()
 
 
 class NormalizedEvent(StrictModel):
@@ -130,6 +132,9 @@ class NormalizedEvent(StrictModel):
     attribution_status: Literal["explicit", "unassigned", "unknown", "conflicted"] = "unknown"
     payload: dict[str, Any] = Field(default_factory=dict)
     state_patch: SeriesStatePatch | None = None
+    state_patch_source: Literal[
+        "series_state", "series_state_delta", "invalid", "ambiguous"
+    ] | None = None
     source: SourceRef
     reversal_of_event_id: str | None = None
     reversal_status: Literal[

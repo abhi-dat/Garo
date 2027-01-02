@@ -7,7 +7,9 @@ from typing import Literal
 
 from pydantic import field_validator
 
+from .ability import AbilityCast
 from .event import StrictModel
+from .position import PositionSnapshot
 
 
 class TimelineEntry(StrictModel):
@@ -54,7 +56,10 @@ class TimelineEntry(StrictModel):
 class TimelinePage(StrictModel):
     """A bounded timeline page with explicit cross-session ordering status."""
 
+    schema_version: Literal["1"] = "1"
     entries: tuple[TimelineEntry, ...] = ()
+    position_records: tuple[PositionSnapshot, ...] = ()
+    ability_cast_records: tuple[AbilityCast, ...] = ()
     next_cursor: str | None = None
     session_keys: tuple[str, ...] = ()
     global_order_status: Literal["established", "ambiguous", "partial", "session_bound"] = "session_bound"

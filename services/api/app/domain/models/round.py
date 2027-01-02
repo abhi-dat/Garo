@@ -12,11 +12,14 @@ from .event import SourceRef, StrictModel
 class Round(StrictModel):
     """Round identified by its explicit GRID ID, never by an inferred ordinal."""
 
+    schema_version: Literal["1"] = "1"
     round_id: str
     game_id: str
     session_key: str | None = None
     ordinal: int | None = None
-    status: Literal["unknown", "active", "ended", "incomplete", "conflicted"] = "unknown"
+    status: Literal[
+        "unknown", "started", "finished", "incomplete", "contradictory"
+    ] = "unknown"
     winner_team_id: str | None = None
     starts: tuple[SourceRef, ...] = ()
     ends: tuple[SourceRef, ...] = ()

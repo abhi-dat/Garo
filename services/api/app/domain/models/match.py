@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import field_validator
 
-from .event import StrictModel
+from .event import SourceRef, StrictModel
 
 
 class FeedSession(StrictModel):
@@ -57,16 +57,21 @@ class RoundRef(StrictModel):
 class Game(StrictModel):
     """One map/game within a series and feed session."""
 
+    schema_version: Literal["1"] = "1"
     game_id: str
     series_id: str
     session_key: str | None = None
     map_name: str | None = None
     lifecycle_status: Literal[
-        "unknown", "started", "ended", "incomplete", "rolled_back", "conflicted"
+        "unknown", "started", "finished", "incomplete", "contradictory", "rolled_back"
     ] = "unknown"
     round_ids: tuple[str, ...] = ()
     player_refs: tuple[str, ...] = ()
     map_calibration_version: str | None = None
+    winner_team_id: str | None = None
+    starts: tuple[SourceRef, ...] = ()
+    ends: tuple[SourceRef, ...] = ()
+    winner_events: tuple[SourceRef, ...] = ()
     diagnostics: tuple[str, ...] = ()
 
     @field_validator("game_id", "series_id")
@@ -80,6 +85,7 @@ class Game(StrictModel):
 class Match(StrictModel):
     """Series-level catalog projection, not a single-map result."""
 
+    schema_version: Literal["1"] = "1"
     series_id: str
     title: str | None = None
     game_ids: tuple[str, ...] = ()

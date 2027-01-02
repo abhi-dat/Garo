@@ -16,11 +16,14 @@ class AbilityCast(StrictModel):
 
     cast_event_id: str | None = None
     supplement_source_id: str | None = None
+    series_id: str | None = None
     player_ref: str | None = None
     game_id: str | None = None
     round_id: str | None = None
+    ability: str | None = None
+    slot: str | None = None
     session_key: str | None = None
-    occurred_at: datetime
+    occurred_at: datetime | None = None
     position_xyz: Point3 | None = None
     quality: Literal[
         "ok",
@@ -30,6 +33,7 @@ class AbilityCast(StrictModel):
         "missing_both",
         "unknown",
     ] = "unknown"
+    position_status: Literal["usable", "unusable", "missing", "invalid", "unknown"] = "unknown"
     in_grid: bool | None = None
     join_status: Literal[
         "joined", "not_in_grid", "unmatched", "ambiguous", "unknown"
@@ -39,7 +43,9 @@ class AbilityCast(StrictModel):
 
     @field_validator("occurred_at")
     @classmethod
-    def require_utc(cls, value: datetime) -> datetime:
+    def require_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("occurred_at must be timezone-aware")
         return value.astimezone(timezone.utc)

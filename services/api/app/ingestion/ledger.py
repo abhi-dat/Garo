@@ -32,6 +32,9 @@ class DuplicateReversalLedger:
         self._first_events: dict[tuple[str, str], NormalizedEvent] = {}
         self.identical_duplicate_count = 0
         self.conflicting_duplicate_keys: set[tuple[str, str]] = set()
+        self._quarantined_events: dict[
+            tuple[str, str], list[NormalizedEvent]
+        ] = {}
         self.reversal_events: list[NormalizedEvent] = []
 
     def submit(self, event: NormalizedEvent) -> LedgerResult:
@@ -48,6 +51,7 @@ class DuplicateReversalLedger:
             return LedgerResult(status="first", event=event)
 
         if key in self.conflicting_duplicate_keys:
+            self._quarantined_events.setdefault(key, []).append(event)
             return LedgerResult(
                 status="conflicting",
                 event=None,
@@ -69,6 +73,7 @@ class DuplicateReversalLedger:
             )
 
         self.conflicting_duplicate_keys.add(key)
+        self._quarantined_events[key] = [existing, event]
         return LedgerResult(
             status="conflicting",
             event=None,
@@ -93,9 +98,23 @@ class DuplicateReversalLedger:
             event.attribution_status,
             event.payload,
             event.state_patch.model_dump(mode="json") if event.state_patch else None,
+            event.state_patch_source,
             event.reversal_of_event_id,
             event.reversal_status,
         )
 
     def first_events(self) -> Iterable[NormalizedEvent]:
-        return tuple(self._first_events.values())
+        return tuple(
+            event
+            for key, event in self._first_events.items()
+            if key not in self.conflicting_duplicate_keys
+        )
+
+    def quarantined_events(self) -> Iterable[NormalizedEvent]:
+        """Return every interpretation of conflicted IDs, never a preferred one."""
+
+        return tuple(
+            event
+            for key in sorted(self._quarantined_events)
+            for event in self._quarantined_events[key]
+        )

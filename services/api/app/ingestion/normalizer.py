@@ -71,6 +71,8 @@ def _player_patch(raw: Mapping[str, object]) -> dict[str, object] | None:
         position = raw["position"]
         if isinstance(position, Mapping):
             patch["position"] = dict(position)
+        elif position is None:
+            patch["position"] = None
     return patch
 
 
@@ -128,33 +130,119 @@ def _game_patch(raw: Mapping[str, object]) -> dict[str, object] | None:
     return patch
 
 
+def _incomplete_state_scopes(raw_state: Mapping[str, object]) -> tuple[str, ...]:
+    """Identify collection paths whose source members cannot be represented safely."""
+
+    incomplete: set[str] = set()
+    operation_keys = {"op", "operation", "remove", "delete", "unset"}
+    if operation_keys.intersection(raw_state):
+        incomplete.add("series")
+    games = raw_state.get("games")
+    if "games" in raw_state:
+        if not isinstance(games, list):
+            incomplete.add("games")
+        else:
+            for game in games:
+                if not isinstance(game, Mapping):
+                    incomplete.add("games")
+                    continue
+                game_id = _text(game.get("id") or game.get("game_id") or game.get("gameId"))
+                if game_id is None:
+                    incomplete.add("games")
+                    continue
+                game_path = f"games/{game_id}"
+                if operation_keys.intersection(game):
+                    incomplete.add(game_path)
+                if "map" in game and not isinstance(game.get("map"), Mapping):
+                    incomplete.add(game_path)
+                teams_path = f"games/{game_id}/teams"
+                teams = game.get("teams")
+                if "teams" in game:
+                    if not isinstance(teams, list):
+                        incomplete.add(teams_path)
+                    else:
+                        for team in teams:
+                            if not isinstance(team, Mapping):
+                                incomplete.add(teams_path)
+                                continue
+                            team_id = _text(team.get("id") or team.get("team_id"))
+                            if team_id is None:
+                                incomplete.add(teams_path)
+                                continue
+                            team_path = f"{teams_path}/{team_id}"
+                            if operation_keys.intersection(team):
+                                incomplete.add(team_path)
+                            players_path = f"{teams_path}/{team_id}/players"
+                            players = team.get("players")
+                            if "players" in team:
+                                if not isinstance(players, list):
+                                    incomplete.add(players_path)
+                                else:
+                                    for player in players:
+                                        if (
+                                            not isinstance(player, Mapping)
+                                            or _text(player.get("id") or player.get("player_id")) is None
+                                        ):
+                                            incomplete.add(players_path)
+                                        elif operation_keys.intersection(player):
+                                            player_id = _text(
+                                                player.get("id") or player.get("player_id")
+                                            )
+                                            incomplete.add(f"{players_path.rsplit('/', 1)[0]}/{player_id}")
+                                        elif (
+                                            "position" in player
+                                            and player["position"] is not None
+                                            and not isinstance(player["position"], Mapping)
+                                        ):
+                                            player_id = _text(
+                                                player.get("id") or player.get("player_id")
+                                            )
+                                            incomplete.add(
+                                                f"{players_path.rsplit('/', 1)[0]}/{player_id}/position"
+                                            )
+    return tuple(sorted(incomplete))
+
+
 def _series_state_patch(
     event: Mapping[str, object],
-) -> tuple[SeriesStatePatch | None, tuple[NormalizationDiagnostic, ...]]:
+) -> tuple[
+    SeriesStatePatch | None,
+    tuple[NormalizationDiagnostic, ...],
+    str | None,
+]:
     state_value = event.get("seriesState")
     delta_value = event.get("seriesStateDelta")
+    patch_source = (
+        "series_state"
+        if isinstance(state_value, Mapping)
+        else "series_state_delta"
+        if isinstance(delta_value, Mapping)
+        else None
+    )
     if not isinstance(state_value, Mapping) and not isinstance(delta_value, Mapping):
-        if "seriesState" in event and event["seriesState"] is not None:
+        if "seriesState" in event:
             return None, (
                 NormalizationDiagnostic(
                     "invalid_series_state",
                     "seriesState was present but was not an object.",
                 ),
-            )
-        if "seriesStateDelta" in event and event["seriesStateDelta"] is not None:
+            ), "invalid"
+        if "seriesStateDelta" in event:
             return None, (
                 NormalizationDiagnostic(
                     "invalid_series_state_delta",
                     "seriesStateDelta was present but was not an object.",
                 ),
-            )
-        return None, ()
+            ), "invalid"
+        return None, (), None
 
     raw_state = state_value if isinstance(state_value, Mapping) else delta_value
     if not isinstance(raw_state, Mapping):
-        return None, ()
+        return None, (), None
 
     patch_values: dict[str, object] = {}
+    patch_values["patch_source"] = patch_source
+    patch_values["incomplete_scopes"] = _incomplete_state_scopes(raw_state)
     for source, target in (
         ("id", "series_id"),
         ("started", "started"),
@@ -197,16 +285,24 @@ def _series_state_patch(
     )
     patch_values["full_snapshot"] = full_snapshot
     try:
-        return SeriesStatePatch.model_validate(patch_values), tuple(diagnostics)
+        return (
+            SeriesStatePatch.model_validate(patch_values),
+            tuple(diagnostics),
+            patch_source,
+        )
     except ValidationError:
-        return None, tuple(
-            diagnostics
-            + [
+        return (
+            None,
+            tuple(
+                diagnostics
+                + [
                 NormalizationDiagnostic(
                     "invalid_state_patch",
                     "series-state patch could not be validated.",
                 )
-            ]
+                ]
+            ),
+            "invalid",
         )
 
 
@@ -331,7 +427,7 @@ def normalize_event(
             ),
         )
 
-    state_patch, state_diagnostics = _series_state_patch(event)
+    state_patch, state_diagnostics, state_patch_source = _series_state_patch(event)
     diagnostics.extend(state_diagnostics)
     game_id, round_id, attribution_status = _explicit_attribution(
         event, state_patch
@@ -390,6 +486,7 @@ def normalize_event(
         attribution_status=attribution_status,
         payload=payload,
         state_patch=state_patch,
+        state_patch_source=state_patch_source,
         source=source,
         reversal_of_event_id=reversed_event_id,
         reversal_status=reversal_status,

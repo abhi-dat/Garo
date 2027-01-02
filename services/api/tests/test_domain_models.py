@@ -181,7 +181,7 @@ def test_match_session_game_player_and_round_contracts() -> None:
         series_id=SERIES_ID,
         session_key=SESSION_ID,
         map_name="Synthetic Map",
-        lifecycle_status="ended",
+        lifecycle_status="finished",
         round_ids=(ROUND_ID,),
         player_refs=(PLAYER_REF,),
     )
@@ -195,14 +195,14 @@ def test_match_session_game_player_and_round_contracts() -> None:
         round_id=ROUND_ID,
         game_id=GAME_ID,
         session_key=SESSION_ID,
-        status="ended",
+        status="finished",
         starts=(_source("synthetic-round-start"),),
         ends=(_source("synthetic-round-end"),),
     )
 
     assert match.sessions[0].metadata_session == "1"
     assert player.source_player_id != player.player_ref
-    assert game.lifecycle_status == "ended"
+    assert game.lifecycle_status == "finished"
     assert round_model.round_id == ROUND_ID
     assert round_model.ordinal is None
 
@@ -214,6 +214,17 @@ def test_lifecycle_status_rejects_unrecognized_value() -> None:
             series_id=SERIES_ID,
             lifecycle_status="invented",
         )
+
+
+def test_state_patch_records_origin_and_incomplete_collection_scope() -> None:
+    patch = SeriesStatePatch(
+        games=[{"game_id": GAME_ID}],
+        patch_source="series_state_delta",
+        incomplete_scopes=(f"games/{GAME_ID}/teams",),
+    )
+
+    assert patch.patch_source == "series_state_delta"
+    assert patch.incomplete_scopes == (f"games/{GAME_ID}/teams",)
 
 
 def test_valid_and_invalid_position_coordinates() -> None:

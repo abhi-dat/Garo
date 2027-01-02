@@ -25,7 +25,13 @@ from .provenance import (
     ProvenancedValue,
     ReconstructionDiagnostic,
 )
-from .reconstruction import ReconstructionResult
+from .reconstruction import (
+    GameDetail,
+    LifecycleProjection,
+    ReconstructionResult,
+    StateProjection,
+    StateReductionResult,
+)
 from .round import Round
 from .timeline import TimelineEntry, TimelinePage
 
@@ -36,7 +42,9 @@ __all__ = [
     "EntityRef",
     "FeedSession",
     "Game",
+    "GameDetail",
     "GameStatePatch",
+    "LifecycleProjection",
     "MapBounds",
     "Match",
     "NormalizedEvent",
@@ -49,6 +57,8 @@ __all__ = [
     "ProvenancedValue",
     "ReconstructionDiagnostic",
     "ReconstructionResult",
+    "StateProjection",
+    "StateReductionResult",
     "Round",
     "RoundRef",
     "SeriesStatePatch",

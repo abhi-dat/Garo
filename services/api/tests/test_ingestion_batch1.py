@@ -414,6 +414,80 @@ def test_normalizer_preserves_source_event_and_explicit_attribution() -> None:
     assert outcome.event.attribution_status == "explicit"
     assert outcome.event.state_patch is not None
     assert outcome.event.state_patch.full_snapshot is False
+    assert outcome.event.state_patch_source == "series_state"
+
+
+def test_normalizer_preserves_delta_source_and_malformed_collection_scope() -> None:
+    envelope = _envelope(
+        line_number=4,
+        sequence=41,
+        events=[
+            {
+                "id": "synthetic-delta",
+                "type": "series-updated-game",
+                "seriesStateDelta": {
+                    "games": [
+                        {
+                            "id": GAME_ID,
+                            "teams": [{"id": "synthetic-team", "players": [{"name": "missing-id"}]}],
+                        }
+                    ]
+                },
+            }
+        ],
+    )
+    session = SessionTracker(SERIES_ID).process(envelope)
+
+    outcome = normalize_event(
+        envelope,
+        envelope.events[0],
+        event_index=0,
+        session=session,
+        fallback_series_id=SERIES_ID,
+    )
+
+    assert outcome.event is not None
+    assert outcome.event.state_patch_source == "series_state_delta"
+    assert outcome.event.state_patch is not None
+    assert outcome.event.state_patch.patch_source == "series_state_delta"
+    assert outcome.event.state_patch.incomplete_scopes == (
+        f"games/{GAME_ID}/teams/synthetic-team/players",
+    )
+
+
+def test_normalizer_marks_unsupported_delta_operation_scope() -> None:
+    envelope = _envelope(
+        line_number=5,
+        sequence=42,
+        events=[
+            {
+                "id": "synthetic-unsupported-delta",
+                "type": "series-updated-game",
+                "seriesStateDelta": {
+                    "games": [
+                        {
+                            "id": GAME_ID,
+                            "operation": "delete",
+                            "teams": [],
+                        }
+                    ]
+                },
+            }
+        ],
+    )
+    session = SessionTracker(SERIES_ID).process(envelope)
+
+    outcome = normalize_event(
+        envelope,
+        envelope.events[0],
+        event_index=0,
+        session=session,
+        fallback_series_id=SERIES_ID,
+    )
+
+    assert outcome.event is not None
+    assert outcome.event.state_patch is not None
+    assert outcome.event.state_patch.incomplete_scopes == (f"games/{GAME_ID}",)
 
 
 def test_normalizer_marks_missing_timestamp_and_unsupported_variant() -> None:
